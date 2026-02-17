@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI NERVOUS SYSTEM</title>
+    <style>
+        body { background-color: #0d0d0d; color: #00ff41; font-family: 'Courier New', monospace; margin: 0; padding: 20px; display: flex; flex-direction: column; height: 90vh; }
+        #header { border-bottom: 2px solid #00ff41; padding-bottom: 10px; margin-bottom: 20px; display: flex; justify-content: space-between; }
+        .stat-box { font-size: 14px; }
+        #chat-history { flex-grow: 1; overflow-y: auto; border: 1px solid #333; padding: 10px; margin-bottom: 20px; background: #111; }
+        .msg { margin-bottom: 10px; padding: 8px; border-radius: 4px; max-width: 80%; }
+        .user { background: #003b00; align-self: flex-end; text-align: right; margin-left: auto; color: #fff; }
+        .agent { background: #001a00; border-left: 3px solid #00ff41; }
+        #input-area { display: flex; gap: 10px; }
+        input { flex-grow: 1; background: #000; border: 1px solid #00ff41; color: #00ff41; padding: 10px; font-family: inherit; }
+        button { background: #00ff41; color: #000; border: none; padding: 10px 20px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #fff; }
+    </style>
+</head>
+<body>
+
+    <div id="header">
+        <div>SYSTEM STATUS: <span id="status-text">OFFLINE</span></div>
+        <div class="stat-box">
+            CPU: <span id="cpu">0%</span> | RAM: <span id="ram">0%</span>
+        </div>
+    </div>
+
+    <div id="chat-history">
+        <div class="msg agent">System initialized. Waiting for input...</div>
+    </div>
+
+    <div id="input-area">
+        <input type="text" id="cmd-input" placeholder="Type command..." autofocus>
+        <button onclick="sendCommand()">SEND</button>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // --- PASTE YOUR FIREBASE CONFIG HERE ---
+        // (Replace the lines below with what you copied from Firebase)
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+         apiKey: "AIzaSyC0EWi9zejtlVOd7nqiaoP7GNxfzG6W2Ds",
+         authDomain: "mybioagent.firebaseapp.com",
+         databaseURL: "https://mybioagent-default-rtdb.firebaseio.com",
+         projectId: "mybioagent",
+         storageBucket: "mybioagent.firebasestorage.app",
+         messagingSenderId: "234691396374",
+         appId: "1:234691396374:web:bf7e003eb451effe628637"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // 1. LISTEN TO HEARTBEAT (CPU/RAM)
+        const statusRef = ref(db, 'agent_status');
+        onValue(statusRef, (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                document.getElementById('cpu').innerText = data.cpu;
+                document.getElementById('ram').innerText = data.ram;
+                document.getElementById('status-text').innerText = "ONLINE";
+                document.getElementById('status-text').style.color = "#00ff41";
+            }
+        });
+
+        // 2. LISTEN FOR ANSWERS
+        const responseRef = ref(db, 'agent_response');
+        onValue(responseRef, (snapshot) => {
+        const msg = snapshot.val();
+         if (msg) {
+         addMessage("Agent", msg);
+         speak(msg);  // <--- NEW: MAKE IT TALK!
+
+        // set(responseRef, null); 
+           }
+        });
+
+        // 3. SEND COMMANDS
+        window.sendCommand = function() {
+            const input = document.getElementById('cmd-input');
+            const text = input.value;
+            if (!text) return;
+
+            addMessage("User", text);
+            set(ref(db, 'command_queue'), text); // Send to Cloud
+            input.value = "";
+        };
+
+        function addMessage(sender, text) {
+            const history = document.getElementById('chat-history');
+            const div = document.createElement('div');
+            div.className = `msg ${sender.toLowerCase()}`;
+            div.innerText = text;
+            history.appendChild(div);
+            history.scrollTop = history.scrollHeight;
+        }
+
+        // Allow "Enter" key to send
+        document.getElementById('cmd-input').addEventListener("keypress", function(event) {
+            if (event.key === "Enter") sendCommand();
+        });
+
+        // --- VOICE BOX ---
+        function speak(text) {
+            // Stop any previous speech so it doesn't talk over itself
+            window.speechSynthesis.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 1;   // Speed (0.1 to 10)
+            utterance.pitch = 1;  // Tone (0 to 2)
+            
+            // Speak it!
+            window.speechSynthesis.speak(utterance);
+        }
+    </script>
+</body>
+</html>
